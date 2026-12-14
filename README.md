@@ -111,6 +111,17 @@ Issues and pull requests are welcome. Reports from other firmware versions and h
 - [JetKVM](https://github.com/jetkvm) for open-sourcing the device firmware and cloud API, which made this possible.
 - [stasel/WebRTC](https://github.com/stasel/WebRTC) for the prebuilt WebRTC framework.
 
+## Updates
+
+Released builds update themselves with [Squirrel.Mac](https://github.com/Squirrel/Squirrel.Mac).
+They read a small feed attached to the newest GitHub release, download a newer version if there is
+one, and install it when you quit. An update is installed only if it is signed with the same
+Developer ID as the copy that is running; there is no separate update key.
+
+Squirrel.Mac is built from pinned source by `Support/build-squirrel.sh`, which needs Xcode. A build
+without it (the default for `./build.sh` on a machine with only the Command Line Tools) simply has
+no updater. Jetport is built for Apple silicon only.
+
 ## License
 
 [MIT](LICENSE). The bundled WebRTC framework is distributed under its own BSD-style license.

@@ -12,8 +12,21 @@ if ! xcodebuild -version >/dev/null 2>&1; then
   done
 fi
 
-swift build -c release ${SDK_ARGS[@]+"${SDK_ARGS[@]}"}
-BIN="$(swift build -c release ${SDK_ARGS[@]+"${SDK_ARGS[@]}"} --show-bin-path)"
+# The updater (Squirrel.Mac) is optional. Support/build-squirrel.sh builds it, which needs Xcode;
+# when its frameworks are present Jetport is compiled against them, and otherwise it has no updater.
+SQUIRREL="${SQUIRREL_FRAMEWORKS:-.build/squirrel}"
+SQUIRREL_ARGS=()
+if [ -d "$SQUIRREL/Squirrel.framework" ]; then
+  SQUIRREL="$(cd "$SQUIRREL" && pwd)"   # the compiler needs an absolute path
+  SQUIRREL_ARGS=(-Xswiftc -F -Xswiftc "$SQUIRREL" -Xcc -F -Xcc "$SQUIRREL" -Xlinker -F -Xlinker "$SQUIRREL")
+  echo "Building with the updater (Squirrel.Mac $(cat "$SQUIRREL/REVISION" 2>/dev/null || echo unknown))"
+else
+  echo "Building without the updater: no Squirrel frameworks in $SQUIRREL"
+fi
+
+BUILD=(swift build -c release ${SDK_ARGS[@]+"${SDK_ARGS[@]}"} ${SQUIRREL_ARGS[@]+"${SQUIRREL_ARGS[@]}"})
+"${BUILD[@]}"
+BIN="$("${BUILD[@]}" --show-bin-path)"
 
 APP="dist/Jetport.app"
 rm -rf "$APP"
@@ -21,6 +34,15 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resourc
 cp "$BIN/Jetport" "$APP/Contents/MacOS/Jetport"
 cp Support/Info.plist "$APP/Contents/Info.plist"
 ditto .build/artifacts/webrtc/WebRTC/WebRTC.xcframework/macos-x86_64_arm64/WebRTC.framework "$APP/Contents/Frameworks/WebRTC.framework"
+# Jetport ships for Apple silicon only.
+lipo "$APP/Contents/Frameworks/WebRTC.framework/Versions/A/WebRTC" -thin arm64 -output "$APP/Contents/Frameworks/WebRTC.framework/Versions/A/WebRTC"
+if [ ${#SQUIRREL_ARGS[@]} -gt 0 ]; then
+  for name in Squirrel ReactiveObjC Mantle; do
+    ditto "$SQUIRREL/$name.framework" "$APP/Contents/Frameworks/$name.framework"
+    # Headers and module maps are for compiling; they have no place in the shipped app.
+    rm -rf "$APP/Contents/Frameworks/$name.framework/"{Headers,Modules} "$APP/Contents/Frameworks/$name.framework/Versions/A/"{Headers,Modules}
+  done
+fi
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/Jetport" 2>/dev/null || true
 
 ICONSET="$(mktemp -d)/AppIcon.iconset"

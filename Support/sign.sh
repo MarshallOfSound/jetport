@@ -15,7 +15,15 @@ if [ "$IDENTITY" != "-" ]; then
   ARGS+=(--options runtime --timestamp)
 fi
 
-# Inside out: the embedded framework first, then the app that contains it.
+# Inside out: nested code first, then whatever contains it.
+FRAMEWORKS="$APP/Contents/Frameworks"
+if [ -d "$FRAMEWORKS/Squirrel.framework" ]; then
+  # ShipIt is the helper that swaps in a downloaded update after the app quits.
+  codesign "${ARGS[@]}" "$FRAMEWORKS/Squirrel.framework/Versions/A/Resources/ShipIt"
+  for name in Mantle ReactiveObjC Squirrel; do
+    codesign "${ARGS[@]}" "$FRAMEWORKS/$name.framework"
+  done
+fi
 codesign "${ARGS[@]}" "$APP/Contents/Frameworks/WebRTC.framework"
 codesign "${ARGS[@]}" --entitlements "$HERE/Jetport.entitlements" "$APP"
 codesign --verify --deep --strict "$APP"

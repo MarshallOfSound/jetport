@@ -28,17 +28,30 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.4.app
+          xcodebuild -version
+
       - name: Set the version from the tag
         run: |
           VERSION="${TAG#v}"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Support/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" Support/Info.plist
+          # Only released builds know where to look for updates. The address always serves the
+          # feed attached to the newest published release.
+          /usr/libexec/PlistBuddy -c "Add :JetportUpdateFeedURL string $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/releases.json" Support/Info.plist
+
+      # Built from pinned source on every release; nothing is taken from a cache.
+      - name: Build the updater (Squirrel.Mac)
+        run: Support/build-squirrel.sh "$PWD/.build/squirrel"
 
       - name: Build (ad hoc signature)
         run: |
-          xcodebuild -version || true
           swift --version
           ./build.sh
+          test -d dist/Jetport.app/Contents/Frameworks/Squirrel.framework   # a release must be able to update
+          lipo -archs dist/Jetport.app/Contents/MacOS/Jetport
 
       # A tar archive, because the app contains symlinks that an artifact upload would flatten.
       - name: Archive
@@ -115,8 +128,14 @@ jobs:
         run: |
           ditto -c -k --keepParent dist/Jetport.app "Jetport-$TAG.zip"
           shasum -a 256 "Jetport-$TAG.zip" | tee "Jetport-$TAG.zip.sha256"
+          # The update feed: installed copies fetch this from the newest release and, if it names a
+          # newer version than theirs, download the zip above. They install it only if it carries
+          # the same Developer ID as the copy that is running.
+          node .github/scripts/make-update-feed.mjs "${TAG#v}" "Jetport-$TAG.zip" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/Jetport-$TAG.zip" releases.json
+          cat releases.json
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" --verify-tag --generate-notes --title "Jetport $TAG" "Jetport-$TAG.zip" "Jetport-$TAG.zip.sha256"
+        run: gh release create "$TAG" --verify-tag --generate-notes --title "Jetport $TAG" "Jetport-$TAG.zip" "Jetport-$TAG.zip.sha256" releases.json
