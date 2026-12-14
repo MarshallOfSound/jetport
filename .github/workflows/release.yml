@@ -14,7 +14,7 @@ jobs:
     runs-on: macos-latest
     environment: release
     permissions:
-      contents: write   # create the draft release
+      contents: write   # publish the release
       id-token: write   # prove this job's identity to the KMS
     env:
       TAG: ${{ github.ref_name }}
@@ -73,7 +73,7 @@ jobs:
           ditto -c -k --keepParent dist/Jetport.app "Jetport-$TAG.zip"
           shasum -a 256 "Jetport-$TAG.zip" | tee "Jetport-$TAG.zip.sha256"
 
-      - name: Create a draft release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" --draft --generate-notes --title "Jetport $TAG" "Jetport-$TAG.zip" "Jetport-$TAG.zip.sha256"
+        run: gh release create "$TAG" --verify-tag --generate-notes --title "Jetport $TAG" "Jetport-$TAG.zip" "Jetport-$TAG.zip.sha256"
