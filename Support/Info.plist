@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Jetport</string>
+    <key>CFBundleDisplayName</key><string>Jetport</string>
+    <key>CFBundleExecutable</key><string>Jetport</string>
+    <key>CFBundleIdentifier</key><string>app.jetport.mac</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>NSHumanReadableCopyright</key><string>Jetport is an independent, unofficial client. It is not affiliated with, endorsed by or sponsored by JetKVM or its makers. JetKVM is a trademark of its owner.</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Jetport finds and connects to JetKVM devices on your network.</string>
+    <key>NSBonjourServices</key><array><string>_jetkvm._tcp</string></array>
+    <key>NSMicrophoneUsageDescription</key><string>Jetport only plays audio from the remote computer; it does not record.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Jetport looks for the JetKVM Cloud sign-in tab in your browser to finish signing in.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+</dict>
+</plist>

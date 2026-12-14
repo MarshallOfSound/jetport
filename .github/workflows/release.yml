@@ -1,0 +1,73 @@
+name: Release
+
+# Runs for version tags only, and only after the "release" environment's reviewer approves it.
+# The signing key never reaches the runner: it stays in a cloud KMS, reached with this job's
+# short-lived OIDC identity. Every value below marked "secrets." is scoped to that environment.
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: macos-latest
+    environment: release
+    permissions:
+      contents: write   # create the draft release
+      id-token: write   # prove this job's identity to the KMS
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set the version from the tag
+        run: |
+          VERSION="${TAG#v}"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Support/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" Support/Info.plist
+
+      - name: Make the signing key available to codesign
+        id: kms
+        uses: MarshallOfSound/kms-codesign@89d667e518885515e97850993976e53800bedd7c
+        with:
+          certificate: ${{ secrets.SIGNING_CERTIFICATE }}
+          gcp-kms-key-version: ${{ secrets.KMS_KEY_VERSION }}
+          gcp-workload-identity-provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+
+      - name: Build and sign
+        env:
+          CODESIGN_IDENTITY: ${{ steps.kms.outputs.identity }}
+        run: ./build.sh
+
+      - name: Notarize
+        env:
+          WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          NOTARY_SECRET: ${{ secrets.NOTARY_SECRET }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/notary-key.p8"
+          trap 'rm -f "$KEY"' EXIT
+          .github/scripts/fetch-gcp-secret.sh "$WORKLOAD_IDENTITY_PROVIDER" "$NOTARY_SECRET" "$KEY"
+          ditto -c -k --keepParent dist/Jetport.app "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+            --key "$KEY" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
+          xcrun stapler staple dist/Jetport.app
+
+      - name: Verify
+        run: |
+          codesign --verify --deep --strict --verbose=2 dist/Jetport.app
+          spctl --assess --type execute --verbose=2 dist/Jetport.app
+
+      - name: Package
+        run: |
+          ditto -c -k --keepParent dist/Jetport.app "Jetport-$TAG.zip"
+          shasum -a 256 "Jetport-$TAG.zip" | tee "Jetport-$TAG.zip.sha256"
+
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" --draft --generate-notes --title "Jetport $TAG" "Jetport-$TAG.zip" "Jetport-$TAG.zip.sha256"
