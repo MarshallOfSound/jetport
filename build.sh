@@ -27,15 +27,6 @@ ICONSET="$(mktemp -d)/AppIcon.iconset"
 swift ${SDK_ARGS[@]+-sdk "${SDK_ARGS[1]}"} Support/make-icon.swift "$ICONSET"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
-# Sign inside-out: the embedded framework first, then the app.
-# By default the signature is ad hoc, which is enough to run locally. For a distributable build set
-# CODESIGN_IDENTITY to a Developer ID identity; that adds the hardened runtime and a secure timestamp.
-IDENTITY="${CODESIGN_IDENTITY:--}"
-SIGN_ARGS=(--force --sign "$IDENTITY")
-if [ "$IDENTITY" != "-" ]; then
-  SIGN_ARGS+=(--options runtime --timestamp)
-fi
-codesign "${SIGN_ARGS[@]}" "$APP/Contents/Frameworks/WebRTC.framework"
-codesign "${SIGN_ARGS[@]}" --entitlements Support/Jetport.entitlements "$APP"
-codesign --verify --deep --strict "$APP"
+# Ad hoc by default, which is enough to run locally. Set CODESIGN_IDENTITY for a distributable build.
+Support/sign.sh "$APP" "${CODESIGN_IDENTITY:--}"
 echo "Built $APP"
