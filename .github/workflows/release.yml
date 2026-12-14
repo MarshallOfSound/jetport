@@ -46,15 +46,21 @@ jobs:
         env:
           WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
           NOTARY_SECRET: ${{ secrets.NOTARY_SECRET }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
+          # The secret is one JSON document: {"key_id", "issuer_id", "private_key"}.
+          BUNDLE="$RUNNER_TEMP/notary.json"
           KEY="$RUNNER_TEMP/notary-key.p8"
-          trap 'rm -f "$KEY"' EXIT
-          .github/scripts/fetch-gcp-secret.sh "$WORKLOAD_IDENTITY_PROVIDER" "$NOTARY_SECRET" "$KEY"
+          trap 'rm -f "$BUNDLE" "$KEY"' EXIT
+          .github/scripts/fetch-gcp-secret.sh "$WORKLOAD_IDENTITY_PROVIDER" "$NOTARY_SECRET" "$BUNDLE"
+          field() { /usr/bin/python3 -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1]))[sys.argv[2]])' "$BUNDLE" "$1"; }
+          KEY_ID="$(field key_id)"
+          ISSUER_ID="$(field issuer_id)"
+          echo "::add-mask::$KEY_ID"
+          echo "::add-mask::$ISSUER_ID"
+          (umask 077; field private_key > "$KEY")
           ditto -c -k --keepParent dist/Jetport.app "$RUNNER_TEMP/notarize.zip"
           xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
-            --key "$KEY" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
+            --key "$KEY" --key-id "$KEY_ID" --issuer "$ISSUER_ID" --wait
           xcrun stapler staple dist/Jetport.app
 
       - name: Verify
