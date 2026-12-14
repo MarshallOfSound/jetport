@@ -2,7 +2,7 @@
 
 A native macOS client for [JetKVM](https://jetkvm.com) devices. Open your KVM from the Dock instead of a browser tab: live video, keyboard, mouse and clipboard typing, over your local network or through JetKVM Cloud.
 
-![Jetport looking for devices](screenshots/empty-state.jpg)
+![Jetport looking for devices](screenshots/empty-state.png)
 
 > Jetport is an independent, unofficial project. It is not affiliated with, endorsed by or sponsored by JetKVM or its makers. JetKVM is a trademark of its owner.
 

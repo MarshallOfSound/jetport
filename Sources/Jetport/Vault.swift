@@ -10,6 +10,8 @@ enum Vault {
     /// Cookies worth keeping. Anything else (bot-protection cookies and the like) dies with the process.
     private static let kept: Set<String> = ["authToken", "session", "session.sig"]
     private static let lock = NSLock()
+    /// `-previewEmpty YES` shows the first-run screen; in that mode the Keychain is neither read nor written.
+    private static let preview = UserDefaults.standard.bool(forKey: "previewEmpty")
     nonisolated(unsafe) private static var lastSaved: Data?
 
     /// The cookie jar every request in the app uses. In-memory only.
@@ -17,7 +19,7 @@ enum Vault {
         let jar = URLSessionConfiguration.ephemeral.httpCookieStorage ?? HTTPCookieStorage.shared
         jar.cookieAcceptPolicy = .always
         var migrated = false
-        if jar !== HTTPCookieStorage.shared {
+        if jar !== HTTPCookieStorage.shared, !preview {
             // Earlier builds used the on-disk cookie file. Move what matters across, then empty it.
             let old = HTTPCookieStorage.shared
             for cookie in old.cookies ?? [] {
@@ -34,6 +36,7 @@ enum Vault {
 
     /// Writes the current sessions to the Keychain. Call after signing in, signing out or forgetting a login.
     static func save() {
+        if preview { return }
         let now = Date()
         let list = (cookies.cookies ?? [])
             .filter { kept.contains($0.name) && ($0.expiresDate ?? .distantFuture) > now }
@@ -60,6 +63,7 @@ enum Vault {
     }
 
     private static func read() -> Data? {
+        if preview { return nil }
         let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account,
                                       kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]
         var out: CFTypeRef?
