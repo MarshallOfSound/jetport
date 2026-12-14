@@ -13,7 +13,6 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHumanReadableCopyright</key><string>Jetport is an independent, unofficial client. It is not affiliated with, endorsed by or sponsored by JetKVM or its makers. JetKVM is a trademark of its owner.</string>
-    <key>SUFeedURL</key><string>https://marshallofsound.github.io/jetport/appcast.xml</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSLocalNetworkUsageDescription</key><string>Jetport finds and connects to JetKVM devices on your network.</string>

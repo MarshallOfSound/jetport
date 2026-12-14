@@ -19,7 +19,6 @@ struct JetportApp: App {
         .defaultSize(width: 1180, height: 760)
         .commands {
             CommandGroup(replacing: .newItem) {}
-            CommandGroup(after: .appInfo) { CheckForUpdatesCommand() }
             CommandMenu("Devices") {
                 Button("Forget Saved Device Logins") {
                     // Local devices keep a session token in an `authToken` cookie; the cloud's cookies are left alone.
@@ -38,7 +37,6 @@ struct JetportApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        _ = Updater.shared
         _ = Vault.cookies   // loads saved sign-ins from the Keychain and clears the old cookie file
         Vault.save()
         NSApp.setActivationPolicy(.regular)
